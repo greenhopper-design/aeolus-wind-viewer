@@ -503,6 +503,7 @@ function renderCal() {
 const tl = d3.select("#timeline"); let tlBrush, tlG, tlx;
 function drawTimeline() {
   const w = tl.node().getBoundingClientRect().width;
+  if (w < 60) return;  // 아직 화면에 안 그려졌거나 너무 좁음
   tlx = d3.scaleUtc().domain([d3.utcDay.floor(T[0]), d3.utcDay.ceil(new Date(+T[NT - 1] + 1))]).range([2, w - 2]);
   tl.selectAll("*").remove();
   tl.append("rect").attr("x", 2).attr("y", 8).attr("width", w - 4).attr("height", 14).attr("fill", "#ffffff").attr("stroke", "#333333");
