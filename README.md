@@ -5,5 +5,4 @@ VirES for Aeolus 와 같은 배치(지구본 위 바람 커튼, 시간 × 고도
 
 - 사이트: https://greenhopper-design.github.io/aeolus-wind-viewer/
 - 자료: Open-Meteo forecast API (모델값, 측정 아님) · 궤도: Aeolus L2B (2023-04-26) · 육지: Natural Earth
-- [키르케 물격자](https://greenhopper-design.github.io/circe-water-lattice/lattice.html?orbit=1) 페이지 안에 iframe 으로 들어가면 그 궤도 재생과 같은 233지점으로 묶임 (같은 github.io 출처라서 부모를 직접 읽음)
 - HLOS 는 진행 방향 오른쪽 90° 를 본다고 보고 투영한 근사값입니다.

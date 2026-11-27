@@ -136,7 +136,6 @@ footer { border-top: 1px solid var(--line); background: var(--bg); padding-block
       <canvas id="globe" aria-label="드래그해서 돌릴 수 있는 지구본과 궤도 바람 커튼"></canvas>
       <div class="toolbar">
         <input id="bgcolor" value="#ffffff" aria-label="배경색" spellcheck="false">
-        <button class="btn" id="orbitPlay" aria-pressed="false" hidden>궤도 재생</button>
         <button class="btn" id="spin" aria-pressed="false">자동 회전</button>
         <button class="btn" id="resetGlobe">처음 시점</button>
         <button class="btn round" id="help" aria-label="설명 열기">?</button>
@@ -201,7 +200,6 @@ footer { border-top: 1px solid var(--line); background: var(--bg); padding-block
     <button class="btn close" id="closeAbout">닫기</button>
     <h2 id="aboutTitle">설명 <span class="en">About this view</span></h2>
     <p>Aeolus 위성이 2023-04-26 에 실제로 지나간 궤도를 그대로 따라가면서, 같은 UTC 시각의 다른 날짜(<span class="dtxt"></span>) 바람을 Open-Meteo 예보 모델에서 받아 그렸습니다. 화면 배치는 VirES for Aeolus 를 따랐습니다.</p>
-    <p><a href="../circe-water-lattice/lattice.html?orbit=1">키르케 물격자</a> 페이지 안에 들어가 있을 때는 물격자의 궤도 재생과 묶입니다. 같은 233지점이라 지구본의 검은 점과 그래프의 세로선이 물격자가 지금 쓰는 지점을 가리키고, 그래프를 클릭하면 재생이 그 지점으로 건너뜁니다.</p>
     <h3>조작</h3>
     <ul>
       <li><b>지구본</b>: 드래그로 돌리고 휠·핀치로 확대. 궤도 위에 세운 색 띠가 고도 0~25 km 바람 커튼입니다(높이는 과장).</li>
@@ -339,7 +337,6 @@ function drawGlobe() {
   if (S.hover >= 0 && front(S.hover)) {
     const a = pts[S.hover], b = top[S.hover];
     g.strokeStyle = "#000000"; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-    g.fillStyle = "#000000"; g.beginPath(); g.arc(b[0], b[1], 6 * k, 0, 2 * Math.PI); g.fill();
   }
 }
 
@@ -349,7 +346,6 @@ function setSpin(on) { S.spin = on; spinBtn.setAttribute("aria-pressed", on); }
 spinBtn.onclick = () => setSpin(!S.spin);
 let dragFrom = [0, 0];
 d3.select(gc).call(d3.drag().on("start", e => { setSpin(false); dragFrom = [e.x, e.y]; }).on("drag", e => {
-  S.dragAt = performance.now();  // 궤도 재생 중에도 손으로 돌리면 잠시 따라가지 않음
   const r = proj.rotate(), f = 75 / proj.scale() * (devicePixelRatio || 1);
   proj.rotate([r[0] + e.dx * f, Math.max(-90, Math.min(90, r[1] - e.dy * f)), r[2]]); drawGlobe(); })
   .on("end", e => {  // 그리기 중 거의 안 움직인 클릭 = 지점 추가
@@ -391,7 +387,7 @@ function renderPlots() {
     const cv = d.querySelector("canvas");
     cv.addEventListener("pointermove", e => hoverAt(cv, e));
     cv.addEventListener("pointerleave", () => { tip.hidden = true; S.hover = -1; drawPlots(); drawGlobe(); });
-    cv.addEventListener("click", e => { const ij = pick(cv, e); if (!ij) return; flyTo(ij[0]); const k = kirke(); if (k && k.state.orbit && NT === 233) k.state.oi = ij[0]; });
+    cv.addEventListener("click", e => { const ij = pick(cv, e); if (ij) flyTo(ij[0]); });
     plotsEl.appendChild(d);
   });
 }
@@ -710,28 +706,6 @@ function refresh(structure) {
   renderActive(); drawHbar(); drawPlots(); drawGlobe();
 }
 function layout() { sizeGlobe(); drawGlobe(); drawPlots(); drawTimeline(); }
-
-/* ---------- 물격자 궤도 재생과 묶기 ----------
-   이 뷰어가 circe-water-lattice/lattice.html 안에 iframe 으로 들어가면 (같은 github.io 출처라 부모를 직접 읽음) 묶임.
-   둘 다 2026-10-20 Aeolus 궤도 233지점, 같은 번호. 물격자의 지금 지점을 지구본 검은 점 · 그래프 세로선으로 보이고, 재생 중엔 지구본이 그 점을 따라 돎. */
-const orbitPlay = $("orbitPlay");
-function kirke() { try { return parent !== window && parent.__kirke || null; } catch { return null; } }  // 혼자 열리거나 다른 출처면 null → 묶지 않음
-orbitPlay.onclick = () => { try { parent.document.getElementById("orbitBtn").click(); } catch {} };
-let latI = -1;
-(function syncLattice() {
-  const k = kirke();
-  if (k && NT === 233) {  // 직접 그린 경로처럼 지점 수가 다르면 번호가 안 맞으므로 묶지 않음
-    const on = k.state.orbit, oi = on ? k.state.oi % NT : k.WINDS[k.state.wind].o, i = Math.floor(oi);
-    orbitPlay.hidden = false; orbitPlay.setAttribute("aria-pressed", on); orbitPlay.textContent = on ? "궤도 재생 중" : "궤도 재생";
-    if (i !== latI || S.hover < 0) { latI = i; S.hover = i; drawPlots(); if (!S.spin) drawGlobe(); }
-    if (on && k.state.playing && !S.spin && !(performance.now() - (S.dragAt || 0) < 3000)) {
-      const j = Math.min(i + 1, NT - 1), f = oi - i, lon = W.lon[i] + (((W.lon[j] - W.lon[i] + 540) % 360) - 180) * f, lat = W.lat[i] + (W.lat[j] - W.lat[i]) * f;
-      const r = proj.rotate(), dl = (((-lon - r[0]) + 540) % 360) - 180;
-      proj.rotate([r[0] + dl * 0.06, r[1] + (-lat + 15 - r[1]) * 0.06, 0]); drawGlobe();
-    }
-  }
-  requestAnimationFrame(syncLattice);
-})();
 addEventListener("resize", layout);
 renderCal(); refresh(true); layout();
 document.fonts.ready.then(layout);
